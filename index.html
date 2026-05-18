@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Управление волонтёрами и мероприятиями — ЛДПР</title>
+  <script>
+    (function() {
+      var theme = localStorage.getItem('ldpr_theme');
+      if (theme === 'dark' || (theme === null && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Экран входа и регистрации -->
+  <div id="auth-screen" class="auth-screen">
+    <button type="button" class="theme-toggle theme-toggle-auth" aria-label="Переключить тему" title="Светлая / Тёмная тема">
+      <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+      <span class="theme-toggle-icons">
+        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </span>
+    </button>
+    <div class="auth-box">
+      <div class="auth-logo">
+        <span class="logo-text">ЛДПР</span>
+        <span class="logo-sub">Волонтёры и мероприятия</span>
+      </div>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-tab="login">Вход</button>
+        <button type="button" class="auth-tab" data-tab="register">Регистрация</button>
+      </div>
+
+      <form id="form-login" class="auth-form active">
+        <h2 class="auth-form-title">Вход в систему</h2>
+        <div class="form-row">
+          <label class="label" for="login-email">Email</label>
+          <input type="email" id="login-email" name="email" class="input" required autocomplete="email">
+        </div>
+        <div class="form-row">
+          <label class="label" for="login-password">Пароль</label>
+          <input type="password" id="login-password" name="password" class="input" required autocomplete="current-password">
+        </div>
+        <p id="login-error" class="auth-error" aria-live="polite"></p>
+        <button type="submit" class="btn btn-primary btn-block">Войти</button>
+      </form>
+
+      <form id="form-register" class="auth-form">
+        <h2 class="auth-form-title">Регистрация</h2>
+        <div class="form-row">
+          <label class="label" for="register-name">ФИО</label>
+          <input type="text" id="register-name" name="name" class="input" autocomplete="name">
+        </div>
+        <div class="form-row">
+          <label class="label" for="register-email">Email *</label>
+          <input type="email" id="register-email" name="email" class="input" required autocomplete="email">
+        </div>
+        <div class="form-row">
+          <label class="label" for="register-phone">Телефон</label>
+          <input type="tel" id="register-phone" name="phone" class="input" autocomplete="tel" placeholder="+79991234567" maxlength="12" inputmode="numeric">
+        </div>
+        <div class="form-row">
+          <label class="label" for="register-password">Пароль *</label>
+          <input type="password" id="register-password" name="password" class="input" required minlength="4" autocomplete="new-password" placeholder="Не менее 4 символов">
+        </div>
+        <div class="form-row">
+          <label class="label" for="register-password2">Повторите пароль *</label>
+          <input type="password" id="register-password2" name="password2" class="input" required minlength="4" autocomplete="new-password">
+        </div>
+        <div class="form-row">
+          <label class="label" for="register-avatar">Аватар (необязательно)</label>
+          <input type="file" id="register-avatar" name="avatar" class="input input-file" accept="image/*">
+          <div id="register-avatar-preview" class="avatar-preview" aria-hidden="true"></div>
+        </div>
+        <div class="form-row">
+          <label class="label" for="register-role">Тип аккаунта *</label>
+          <select id="register-role" name="role" class="select" required>
+            <option value="volunteer">Волонтёр</option>
+            <option value="admin">Администратор</option>
+          </select>
+          <span class="form-hint">Волонтёр может подать заявку на вступление. Администратор управляет заявками и данными.</span>
+        </div>
+        <p id="register-error" class="auth-error" aria-live="polite"></p>
+        <button type="submit" class="btn btn-primary btn-block">Зарегистрироваться</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Ожидание одобрения заявки на админа -->
+  <div id="admin-pending-container" class="app-container hidden">
+    <header class="header header-volunteer">
+      <div class="header-inner">
+        <a href="#" class="logo">
+          <span class="logo-text">ЛДПР</span>
+          <span class="logo-sub">Заявка на аккаунт администратора</span>
+        </a>
+        <div class="header-avatar-wrap header-avatar-btn" id="header-avatar-admin-pending" title="Профиль" role="button" tabindex="0" aria-label="Открыть профиль"></div>
+        <div class="header-actions">
+          <button type="button" id="btn-logout-admin-pending" class="btn btn-secondary btn-sm nav-logout">Выйти</button>
+          <button type="button" class="theme-toggle" aria-label="Переключить тему" title="Светлая / Тёмная тема">
+            <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+            <span class="theme-toggle-icons">
+              <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="main main-volunteer">
+      <div class="application-status-card application-status-pending">
+        <h2 class="application-status-title">Заявка на рассмотрении</h2>
+        <p class="application-status-badge planned">Ваша заявка на создание аккаунта администратора отправлена главному администратору.</p>
+        <p class="application-status-date">После одобрения вы получите доступ к панели управления.</p>
+        <p class="application-status-note">Дождитесь решения или выйдите из аккаунта.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Личный кабинет волонтёра -->
+  <div id="volunteer-app-container" class="app-container hidden">
+    <header class="header header-volunteer">
+      <div class="header-inner">
+        <a href="#" class="logo">
+          <span class="logo-text">ЛДПР</span>
+          <span class="logo-sub">Кабинет волонтёра</span>
+        </a>
+        <nav id="volunteer-nav" class="nav volunteer-nav" style="display: none;">
+          <a href="#volunteer-home" class="nav-link volunteer-nav-link active">Главная</a>
+          <a href="#volunteer-events" class="nav-link volunteer-nav-link">Мероприятия</a>
+          <a href="#volunteer-news" class="nav-link volunteer-nav-link">Новости</a>
+        </nav>
+        <div class="header-actions">
+          <div class="header-avatar-wrap header-avatar-btn" id="header-avatar-volunteer" title="Профиль" role="button" tabindex="0" aria-label="Открыть профиль"></div>
+          <button type="button" id="btn-logout-volunteer" class="btn btn-secondary btn-sm nav-logout">Выйти</button>
+          <button type="button" class="theme-toggle" aria-label="Переключить тему" title="Светлая / Тёмная тема">
+            <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+            <span class="theme-toggle-icons">
+              <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="main main-volunteer">
+      <section id="volunteer-home" class="volunteer-section active">
+        <h1 class="section-title">Заявка на вступление в волонтёры ЛДПР</h1>
+        <div id="volunteer-application-block" class="volunteer-block">
+          <!-- Форма заявки или карточка статуса (подставляется JS) -->
+        </div>
+        <div class="ldpr-projects">
+          <h2 class="ldpr-projects-title">Проекты ЛДПР</h2>
+          <div class="ldpr-projects-line"></div>
+          <div class="ldpr-projects-grid">
+            <div class="ldpr-project-card">
+              <div class="ldpr-project-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M32 12v20M22 22l10 10 10-10"/><path d="M20 40c0-6.6 5.4-12 12-12s12 5.4 12 12"/></svg>
+              </div>
+              <span class="ldpr-project-name">ЛДПР</span><span class="ldpr-project-sub">Помогает</span>
+            </div>
+            <div class="ldpr-project-card">
+              <div class="ldpr-project-icon ldpr-project-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 28h40M12 36h40"/><circle cx="32" cy="20" r="6"/></svg>
+              </div>
+              <span class="ldpr-project-name">ЛДПР</span><span class="ldpr-project-sub">Старт</span>
+            </div>
+            <div class="ldpr-project-card">
+              <div class="ldpr-project-icon ldpr-project-icon-circle" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="32" cy="32" r="30"/><path d="M32 14c-8 4-14 12-14 18s4 10 14 14c10-4 14-8 14-14s-6-14-14-18z"/><path d="M20 38c4 2 8 4 12 4s8-2 12-4"/></svg>
+              </div>
+              <span class="ldpr-project-name">Жириновский навсегда</span>
+            </div>
+            <div class="ldpr-project-card">
+              <div class="ldpr-project-icon ldpr-project-icon-square" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="8" y="8" width="48" height="48" rx="4"/><path d="M32 16l-6 10 4 4h-4v8h8v-8h-4l4-4 6-10h-8z"/></svg>
+              </div>
+              <span class="ldpr-project-name">Лаборатория дронов</span>
+            </div>
+            <div class="ldpr-project-card">
+              <div class="ldpr-project-icon ldpr-project-icon-circle" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="32" cy="32" r="30"/><path d="M20 32c4-8 8-12 12-12s8 4 12 12-4 12-12 12-8-4-12-12z"/></svg>
+              </div>
+              <span class="ldpr-project-name">Молодёжка ЛДПР</span>
+            </div>
+            <div class="ldpr-project-card">
+              <div class="ldpr-project-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 52V24l8-8h24l8 8v28H12z"/><path d="M20 52V32h8v20M36 52V32h8v20"/><path d="M20 24h24"/></svg>
+              </div>
+              <span class="ldpr-project-name">Правовая школа</span>
+            </div>
+            <div class="ldpr-project-card">
+              <div class="ldpr-project-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 44Q32 28 32 20Q32 28 44 44"/><path d="M20 44q12-16 12-24"/><path d="M44 44q-12-16-12-24"/><ellipse cx="32" cy="38" rx="10" ry="6"/></svg>
+              </div>
+              <span class="ldpr-project-name">Обоюдно</span>
+            </div>
+            <div class="ldpr-project-card">
+              <div class="ldpr-project-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M32 8l4 8h8l-6 6 2 8-8-4-8 4 2-8-6-6h8l4-8z"/><path d="M12 52h40v4H12z"/><path d="M18 52V32c0-4 4-8 8-8h12c4 0 8 4 8 8v20"/></svg>
+              </div>
+              <span class="ldpr-project-name">Лига женщин</span>
+            </div>
+          </div>
+        </div>
+        <p class="ldpr-site-link-wrap">
+          <a href="https://ldpr.ru/" target="_blank" rel="noopener noreferrer" class="ldpr-site-link">Официальный сайт ЛДПР — ldpr.ru</a>
+        </p>
+        <p class="ldpr-site-link-wrap">
+          <a href="https://ldpr.ru/services/" target="_blank" rel="noopener noreferrer" class="ldpr-site-link">Все проекты ЛДПР</a>
+        </p>
+      </section>
+      <section id="volunteer-events" class="volunteer-section" style="display: none;">
+        <h1 class="section-title">Мероприятия</h1>
+        <p class="volunteer-events-intro">Подайте заявку на участие в мероприятии. После одобрения администратором вы сможете принять в нём участие.</p>
+        <div id="volunteer-events-list" class="volunteer-events-list">
+          <!-- Список мероприятий для волонтёра (подставляется JS) -->
+        </div>
+      </section>
+      <section id="volunteer-news" class="volunteer-section" style="display: none;">
+        <h1 class="section-title">Новости ЛДПР</h1>
+        <p class="volunteer-news-intro">Актуальные материалы с официального сайта партии. При отсутствии соединения показывается краткая подборка ссылок.</p>
+        <p class="volunteer-news-source">
+          <a href="https://ldpr.ru/event/" target="_blank" rel="noopener noreferrer" class="ldpr-site-link">Раздел «Новости» на ldpr.ru</a>
+        </p>
+        <div id="volunteer-news-list" class="volunteer-news-list" aria-live="polite">
+          <!-- Новости (подставляется JS) -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="app-container" class="app-container hidden">
+  <header class="header">
+    <div class="header-inner">
+      <a href="#" class="logo">
+        <span class="logo-text">ЛДПР</span>
+        <span class="logo-sub">Волонтёры и мероприятия</span>
+      </a>
+      <nav class="nav">
+        <a href="#dashboard" class="nav-link active">Главная</a>
+        <a href="#administrators" class="nav-link nav-link-superadmin" style="display: none;">Администраторы</a>
+        <a href="#volunteers" class="nav-link">Волонтёры</a>
+        <a href="#events" class="nav-link">Мероприятия</a>
+        <a href="#reports" class="nav-link">Отчёты</a>
+        <div class="header-avatar-wrap header-avatar-btn" id="header-avatar-admin" title="Профиль" role="button" tabindex="0" aria-label="Открыть профиль"></div>
+        <div class="header-actions">
+          <button type="button" id="btn-logout" class="btn btn-secondary btn-sm nav-logout">Выйти</button>
+          <button type="button" class="theme-toggle" aria-label="Переключить тему" title="Светлая / Тёмная тема">
+            <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+            <span class="theme-toggle-icons">
+              <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Главная / Дашборд -->
+    <section id="dashboard" class="section active">
+      <h1 class="section-title">Статистика</h1>
+      <div class="stats">
+        <div class="stat-card">
+          <span class="stat-value" id="stat-volunteers">0</span>
+          <span class="stat-label">Волонтёров</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="stat-events">0</span>
+          <span class="stat-label">Мероприятий</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="stat-upcoming">0</span>
+          <span class="stat-label">Ближайших событий</span>
+        </div>
+      </div>
+      <div class="dashboard-chart-card">
+        <div class="dashboard-chart-tabs" role="tablist">
+          <button type="button" class="dashboard-chart-tab active" role="tab" data-dashboard-chart="volunteers" aria-selected="true">Присоединившиеся волонтёры</button>
+          <button type="button" class="dashboard-chart-tab" role="tab" data-dashboard-chart="participations" aria-selected="false">Посещения мероприятий</button>
+        </div>
+        <div id="dashboard-chart" class="dashboard-chart" aria-live="polite">
+          <!-- заполняется JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Администраторы (только для главного админа) -->
+    <section id="administrators" class="section section-superadmin" style="display: none;">
+      <div class="section-header">
+        <h1 class="section-title">Администраторы</h1>
+      </div>
+      <p class="section-intro">Список пользователей с правами администратора.</p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>ФИО</th>
+              <th>Email</th>
+              <th>Роль</th>
+              <th>Дата регистрации</th>
+              <th>Действия</th>
+            </tr>
+          </thead>
+          <tbody id="administrators-tbody">
+            <!-- заполняется JS -->
+          </tbody>
+        </table>
+      </div>
+      <div class="subsection-block">
+        <h2 class="subsection-title">Заявки на создание аккаунтов администраторов</h2>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>ФИО</th>
+                <th>Email</th>
+                <th>Дата регистрации</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="admin-requests-tbody">
+              <!-- заполняется JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Волонтёры -->
+    <section id="volunteers" class="section">
+      <div class="section-header">
+        <h1 class="section-title">Волонтёры</h1>
+        <button type="button" class="btn btn-primary" data-open-modal="volunteer">+ Добавить волонтёра</button>
+      </div>
+      <div class="subsection-block">
+        <h2 class="subsection-title">Заявки на вступление в волонтёры</h2>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="col-avatar">Фото</th>
+                <th>ФИО</th>
+                <th>Телефон</th>
+                <th>Email</th>
+                <th>Направление</th>
+                <th>Дата заявки</th>
+                <th>Статус</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="applications-tbody">
+              <!-- заполняется JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="volunteer-search" class="input search-input" placeholder="Поиск по имени, телефону, email...">
+        <select id="volunteer-filter" class="select">
+          <option value="">Все направления</option>
+          <option value="агитация">Агитация</option>
+          <option value="раздача">Раздача материалов</option>
+          <option value="мероприятия">Организация мероприятий</option>
+          <option value="соцсети">Соцсети</option>
+          <option value="другое">Другое</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="col-avatar">Фото</th>
+              <th>ФИО</th>
+              <th>Телефон</th>
+              <th>Email</th>
+              <th>Направление</th>
+              <th>Дата регистрации</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="volunteers-tbody">
+            <!-- заполняется JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Мероприятия -->
+    <section id="events" class="section">
+      <div class="section-header">
+        <h1 class="section-title">Мероприятия</h1>
+        <button type="button" class="btn btn-primary" data-open-modal="event">+ Добавить мероприятие</button>
+      </div>
+      <div class="subsection-block">
+        <h2 class="subsection-title">Заявки на участие в мероприятиях</h2>
+        <p class="section-intro">Принять или отклонить заявки волонтёров на участие в мероприятиях.</p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Мероприятие</th>
+                <th>Волонтёр</th>
+                <th>Дата заявки</th>
+                <th>Статус</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="event-participations-tbody">
+              <!-- заполняется JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="event-search" class="input search-input" placeholder="Поиск по названию, месту...">
+      </div>
+      <div class="events-grid" id="events-container">
+        <!-- заполняется JS -->
+      </div>
+    </section>
+
+    <!-- Отчёты -->
+    <section id="reports" class="section">
+      <div class="section-header">
+        <h1 class="section-title">Отчёты</h1>
+        <div class="reports-export-buttons">
+          <button type="button" id="reports-export-pdf" class="btn btn-primary">Экспорт в PDF</button>
+          <button type="button" id="reports-export-excel" class="btn btn-secondary">Экспорт в Excel</button>
+        </div>
+      </div>
+      <div id="reports-content" class="reports-content">
+        <div class="report-block">
+          <h2 class="report-block-title">Присоединившиеся волонтёры</h2>
+          <div class="table-wrap">
+            <table class="table" id="reports-volunteers-table">
+              <thead>
+                <tr>
+                  <th>ФИО</th>
+                  <th>Телефон</th>
+                  <th>Email</th>
+                  <th>Направление</th>
+                  <th>Дата регистрации</th>
+                </tr>
+              </thead>
+              <tbody id="reports-volunteers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="report-block">
+          <h2 class="report-block-title">Посещения мероприятий</h2>
+          <div class="table-wrap">
+            <table class="table" id="reports-participations-table">
+              <thead>
+                <tr>
+                  <th>Мероприятие</th>
+                  <th>Волонтёр</th>
+                  <th>Дата заявки</th>
+                  <th>Статус</th>
+                </tr>
+              </thead>
+              <tbody id="reports-participations-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Модальное окно: волонтёр -->
+  <div id="modal-volunteer" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-volunteer-title">Добавить волонтёра</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="form-volunteer" class="form">
+        <input type="hidden" id="volunteer-id" name="id">
+        <div class="form-row">
+          <label class="label" for="volunteer-name">ФИО *</label>
+          <input type="text" id="volunteer-name" name="name" class="input" required>
+        </div>
+        <div class="form-row">
+          <label class="label" for="volunteer-phone">Телефон *</label>
+          <input type="tel" id="volunteer-phone" name="phone" class="input" required minlength="12" placeholder="+79991234567" maxlength="12" inputmode="numeric" title="Не менее 11 цифр, например +79991234567">
+        </div>
+        <div class="form-row">
+          <label class="label" for="volunteer-email">Email</label>
+          <input type="email" id="volunteer-email" name="email" class="input">
+        </div>
+        <div class="form-row">
+          <label class="label" for="volunteer-direction">Направление</label>
+          <select id="volunteer-direction" name="direction" class="select">
+            <option value="агитация">Агитация</option>
+            <option value="раздача">Раздача материалов</option>
+            <option value="мероприятия">Организация мероприятий</option>
+            <option value="соцсети">Соцсети</option>
+            <option value="другое">Другое</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label class="label" for="volunteer-notes">Заметки</label>
+          <textarea id="volunteer-notes" name="notes" class="input textarea" rows="3"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: мероприятие -->
+  <div id="modal-event" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-event-title">Добавить мероприятие</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="form-event" class="form">
+        <input type="hidden" id="event-id" name="id">
+        <div class="form-row">
+          <label class="label" for="event-name">Название *</label>
+          <input type="text" id="event-name" name="name" class="input" required>
+        </div>
+        <div class="form-row">
+          <label class="label" for="event-date">Дата и время *</label>
+          <input type="datetime-local" id="event-date" name="date" class="input" required>
+        </div>
+        <div class="form-row">
+          <label class="label" for="event-place">Место проведения</label>
+          <input type="text" id="event-place" name="place" class="input">
+        </div>
+        <div class="form-row">
+          <label class="label" for="event-description">Описание</label>
+          <textarea id="event-description" name="description" class="input textarea" rows="4"></textarea>
+        </div>
+        <div class="form-row">
+          <label class="label" for="event-image">Фото мероприятия</label>
+          <input type="file" id="event-image" name="image" class="input input-file" accept="image/*">
+          <div id="event-image-preview" class="event-image-preview"></div>
+          <button type="button" id="event-image-remove" class="btn btn-secondary btn-sm" style="margin-top: 0.5rem;">Удалить фото</button>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  </div><!-- #app-container -->
+
+  <!-- Модальное окно: профиль (вне контейнеров, чтобы открывалось и у админа, и у волонтёра) -->
+  <div id="modal-profile" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title">Редактирование профиля</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="form-profile" class="form">
+        <div class="form-row">
+          <label class="label" for="profile-name">ФИО</label>
+          <input type="text" id="profile-name" name="name" class="input">
+        </div>
+        <div class="form-row">
+          <label class="label" for="profile-email">Email</label>
+          <input type="email" id="profile-email" name="email" class="input" required>
+        </div>
+        <div class="form-row">
+          <label class="label" for="profile-phone">Телефон</label>
+          <input type="tel" id="profile-phone" name="phone" class="input" placeholder="+79991234567" maxlength="12" inputmode="numeric">
+        </div>
+        <div class="form-row">
+          <label class="label" for="profile-password-new">Новый пароль</label>
+          <input type="password" id="profile-password-new" name="passwordNew" class="input" minlength="4" placeholder="Оставьте пустым, чтобы не менять">
+        </div>
+        <div class="form-row">
+          <label class="label" for="profile-password-confirm">Подтвердите новый пароль</label>
+          <input type="password" id="profile-password-confirm" name="passwordConfirm" class="input" placeholder="Повторите новый пароль">
+        </div>
+        <div class="form-row">
+          <label class="label" for="profile-avatar">Аватар</label>
+          <input type="file" id="profile-avatar" name="avatar" class="input input-file" accept="image/*">
+          <div id="profile-avatar-preview" class="avatar-preview"></div>
+          <button type="button" id="profile-avatar-remove" class="btn btn-secondary btn-sm" style="margin-top: 0.5rem;">Удалить аватар</button>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
